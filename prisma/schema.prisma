@@ -516,6 +516,9 @@ model Order {
   /// aucun moyen de le détecter ni de renvoyer les billets.
   ticketsSentAt    DateTime?
   ticketsSendError String?   @db.Text
+  /// Raison d'un échec ou d'une expiration de paiement, telle que donnée
+  /// par le prestataire (FeexPay/GeniusPay) ou par la plateforme.
+  failureReason    String?   @db.Text
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

@@ -51,7 +51,17 @@ export async function reconcileOrderPayment(orderId: string): Promise<OrderStatu
     }
 
     if (check.status === "FAILED") {
-        await prisma.order.update({ where: { id: order.id }, data: { status: "FAILED" } });
+        const provider = order.paymentProvider === "GENIUSPAY" ? "GeniusPay" : "FeexPay";
+        const detail = check.reason?.trim();
+        const failureReason = !detail
+            ? `Paiement refusé (${provider} n'a pas donné de détail)`
+            : order.paymentProvider === "GENIUSPAY"
+              ? detail
+              : `Paiement Mobile Money refusé : ${detail}`;
+        await prisma.order.update({
+            where: { id: order.id },
+            data: { status: "FAILED", failureReason },
+        });
         return "FAILED";
     }
 

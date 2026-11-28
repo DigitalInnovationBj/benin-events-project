@@ -59,6 +59,10 @@ type PaymentData = {
     status: "pending" | "processing" | "completed" | "failed" | "cancelled" | "refunded" | string;
     checkout_url?: string | null;
     payment_url?: string | null;
+    // Champs de diagnostic éventuels selon l'issue du paiement.
+    failure_reason?: string | null;
+    failure_message?: string | null;
+    message?: string | null;
 };
 
 /**
@@ -104,14 +108,21 @@ export type CardPaymentStatus = "SUCCESSFUL" | "FAILED" | "PENDING";
 /** Revérification côté serveur — jamais faire confiance au contenu du webhook. */
 export async function getCardPayment(
     reference: string,
-): Promise<{ status: CardPaymentStatus; amount: number }> {
+): Promise<{ status: CardPaymentStatus; amount: number; reason: string | null }> {
     const res = await request<{ data: PaymentData }>(
         `/payments/${encodeURIComponent(reference)}`,
     );
     const s = res.data.status;
     const status: CardPaymentStatus =
         s === "completed" ? "SUCCESSFUL" : s === "failed" || s === "cancelled" ? "FAILED" : "PENDING";
-    return { status, amount: Number(res.data.amount) };
+    const detail = res.data.failure_reason ?? res.data.failure_message ?? res.data.message ?? null;
+    const reason =
+        status !== "FAILED"
+            ? null
+            : s === "cancelled"
+              ? `Paiement par carte annulé${detail ? ` : ${detail}` : " par le client"}`
+              : `Paiement par carte refusé${detail ? ` : ${detail}` : ""}`;
+    return { status, amount: Number(res.data.amount), reason };
 }
 
 /**

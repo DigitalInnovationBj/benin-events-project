@@ -344,7 +344,15 @@ export async function initiateTicketPayment(input: PaymentInput) {
             return { success: true, isFree: false, orderId: order.id, redirectUrl: card.redirectUrl };
         } catch (err) {
             console.error("GeniusPay error:", err);
-            await prisma.order.update({ where: { id: order.id }, data: { status: "FAILED" } });
+            await prisma.order.update({
+                where: { id: order.id },
+                data: {
+                    status: "FAILED",
+                    failureReason: `Lancement du paiement par carte refusé par GeniusPay : ${
+                        err instanceof Error ? err.message : "erreur inconnue"
+                    }`,
+                },
+            });
             return {
                 error: "Le paiement par carte est indisponible pour le moment. Réessayez ou choisissez Mobile Money.",
                 paymentFailed: true as const,
@@ -377,11 +385,16 @@ export async function initiateTicketPayment(input: PaymentInput) {
         return { success: true, isFree: false, orderId: order.id };
     } catch (err) {
         console.error("FeexPay error:", err);
+        const reason = err instanceof Error ? err.message : null;
         await prisma.order.update({
             where: { id: order.id },
-            data: { status: "FAILED" },
+            data: {
+                status: "FAILED",
+                failureReason: `Lancement du paiement Mobile Money refusé par FeexPay : ${
+                    reason ?? "erreur inconnue"
+                }`,
+            },
         });
-        const reason = err instanceof Error ? err.message : null;
         return {
             error: reason
                 ? `Paiement refusé : ${reason}`

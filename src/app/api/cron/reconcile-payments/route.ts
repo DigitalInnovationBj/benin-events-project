@@ -50,7 +50,11 @@ export async function GET(req: NextRequest) {
     // tentative de réconciliation ci-dessus est définitivement abandonné.
     const expiredOrders = await prisma.order.updateMany({
         where: { status: "PENDING", createdAt: { lt: timeoutCutoff } },
-        data: { status: "EXPIRED" },
+        data: {
+            status: "EXPIRED",
+            failureReason:
+                "Paiement non validé à temps par l'acheteur (aucune confirmation reçue du prestataire).",
+        },
     });
     const failedPayments = await prisma.platformPayment.updateMany({
         where: { status: "PENDING", createdAt: { lt: timeoutCutoff } },

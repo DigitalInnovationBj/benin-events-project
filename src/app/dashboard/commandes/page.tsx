@@ -94,6 +94,9 @@ export default async function OrganizerOrdersPage({
                 guestEmail: true,
                 ticketsSentAt: true,
                 ticketsSendError: true,
+                failureReason: true,
+                paymentProvider: true,
+                providerReference: true,
                 user: { select: { name: true, email: true } },
                 event: { select: { id: true, title: true } },
                 items: { select: { quantity: true } },
@@ -243,6 +246,23 @@ export default async function OrganizerOrdersPage({
                                         · <span className="font-mono">{o.reference}</span> ·{" "}
                                         {fmtDateTime(o.createdAt)}
                                     </p>
+                                    {(o.status === "FAILED" || o.status === "EXPIRED") && (
+                                        <div className="mt-1 space-y-0.5 text-xs">
+                                            <p className="text-destructive">
+                                                {o.failureReason ??
+                                                    "Raison non enregistrée (commande antérieure au suivi des échecs)."}
+                                            </p>
+                                            {o.providerReference && (
+                                                <p className="text-muted-foreground">
+                                                    Réf.{" "}
+                                                    {o.paymentProvider === "GENIUSPAY" ? "GeniusPay" : "FeexPay"} :{" "}
+                                                    <span className="font-mono select-all">
+                                                        {o.providerReference}
+                                                    </span>
+                                                </p>
+                                            )}
+                                        </div>
+                                    )}
                                     {failed && (
                                         <p className="mt-1 text-xs text-destructive">
                                             Billets non délivrés
