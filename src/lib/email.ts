@@ -19,6 +19,7 @@ import { RefundConfirmationEmail } from "@/emails/refund-confirmation";
 import { PartnerRequestAdminEmail } from "@/emails/partner-request-admin";
 import { PartnerRequestDecisionEmail } from "@/emails/partner-request-decision";
 import { OrganizerCredentialsEmail } from "@/emails/organizer-credentials";
+import { AgentCredentialsEmail, type AgentCredentialsEmailProps } from "@/emails/agent-credentials";
 import { CONTACT_EMAIL } from "@/lib/socials";
 
 type EmailPayload = Parameters<typeof resend.emails.send>[0];
@@ -367,6 +368,26 @@ export async function sendAgentInvitationEmail(params: SendAgentInvitationParams
         html,
         text,
     });
+}
+
+// ─────────────────────────────────────────────
+// sendAgentCredentialsEmail — compte créé pour un membre d'équipe
+// ─────────────────────────────────────────────
+
+export async function sendAgentCredentialsEmail(
+    params: Omit<AgentCredentialsEmailProps, "appUrl"> & { to: string },
+) {
+    const { to, ...props } = params;
+    const { html, text } = await renderBoth(AgentCredentialsEmail({ ...props, appUrl: APP_URL }));
+    const { error } = await sendEmail({
+        from: FROM_SUPPORT,
+        to,
+        subject: `Vos accès Benin Events — ${props.eventTitle}`,
+        html,
+        text,
+    });
+    // Les identifiants n'existent que dans cet email : un échec doit remonter.
+    if (error) throw new Error(`Envoi des identifiants impossible : ${error.message}`);
 }
 
 // ─────────────────────────────────────────────

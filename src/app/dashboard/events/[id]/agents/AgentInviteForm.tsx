@@ -10,6 +10,7 @@ import { IconUserPlus } from "@tabler/icons-react";
 
 export default function AgentInviteForm({ eventId }: { eventId: string }) {
     const [email, setEmail] = useState("");
+    const [name, setName] = useState("");
     const [canScan, setCanScan] = useState(true);
     const [canSell, setCanSell] = useState(false);
     const [loading, setLoading] = useState(false);
@@ -23,7 +24,7 @@ export default function AgentInviteForm({ eventId }: { eventId: string }) {
         }
 
         setLoading(true);
-        const result = await inviteAgent(eventId, email.trim(), { canScan, canSell });
+        const result = await inviteAgent(eventId, email.trim(), { canScan, canSell }, name);
         setLoading(false);
 
         if (result.error) {
@@ -31,8 +32,13 @@ export default function AgentInviteForm({ eventId }: { eventId: string }) {
             return;
         }
 
-        toast.success("Invitation envoyée !");
+        toast.success(
+            "accountCreated" in result && result.accountCreated
+                ? "Compte créé : les identifiants ont été envoyés par email."
+                : "Invitation envoyée !",
+        );
         setEmail("");
+        setName("");
     }
 
     return (
@@ -51,6 +57,14 @@ export default function AgentInviteForm({ eventId }: { eventId: string }) {
                     {loading ? "Envoi..." : "Inviter"}
                 </Button>
             </div>
+            <Input
+                placeholder="Nom (facultatif, si la personne n'a pas encore de compte)"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">
+                Pas encore de compte ? Il est créé automatiquement et la personne reçoit ses identifiants par email.
+            </p>
             <fieldset className="space-y-2">
                 <legend className="mb-1 text-xs font-medium text-muted-foreground">Rôles</legend>
                 <label className="flex items-start gap-2 text-sm">

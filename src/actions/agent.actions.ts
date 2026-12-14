@@ -4,7 +4,8 @@ import { getCurrentUser } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
 import { randomBytes } from "crypto";
 import prisma from "@/lib/prisma";
-import { sendAgentInvitationEmail } from "@/lib/email";
+import { sendAgentCredentialsEmail, sendAgentInvitationEmail } from "@/lib/email";
+import { auth } from "@/lib/auth";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 
@@ -18,6 +19,7 @@ export async function inviteAgent(
     eventId: string,
     userEmail: string,
     roles: AgentRoles = { canScan: true, canSell: false },
+    name?: string,
 ) {
     const caller = await getCurrentUser();
     if (!caller) return { error: "Non authentifié" };
@@ -37,8 +39,9 @@ export async function inviteAgent(
         return { error: "Accès refusé" };
     }
 
-    const target = await prisma.user.findUnique({ where: { email: userEmail } });
-    if (!target) return { error: "Aucun utilisateur avec cet email" };
+    const email = userEmail.trim().toLowerCase();
+    const target = await prisma.user.findUnique({ where: { email } });
+    if (!target) return createAgentAccount(event, caller, email, roles, name);
 
     if (target.id === event.organizerId) {
         return { error: "L'organisateur ne peut pas être son propre agent" };
@@ -72,6 +75,73 @@ export async function inviteAgent(
 
     revalidatePath(`/dashboard/events/${eventId}`);
     return { success: true };
+}
+
+// ─────────────────────────────────────────────
+// createAgentAccount — la personne invitée n'a pas encore de compte :
+// on le crée (email vérifié, mot de passe provisoire généré ici, jamais
+// affiché ni loggé), l'accès est actif d'emblée et les identifiants
+// partent par email.
+// ─────────────────────────────────────────────
+
+async function createAgentAccount(
+    event: { id: string; title: string; startDate: Date },
+    caller: { name: string | null; email: string },
+    email: string,
+    roles: AgentRoles,
+    name?: string,
+) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Email invalide" };
+
+    const temporaryPassword = randomBytes(12).toString("base64url");
+    const displayName = name?.trim() || email.split("@")[0];
+
+    // Appel serveur sans requête HTTP : le plugin admin ne vérifie pas de
+    // permission ici, les droits de l'appelant ont été vérifiés plus haut.
+    const created = await auth.api.createUser({
+        body: {
+            email,
+            password: temporaryPassword,
+            name: displayName,
+            role: "USER" as "user",
+            data: { emailVerified: true, newsletterOptIn: false },
+        },
+    });
+    if (!created?.user) return { error: "Impossible de créer le compte." };
+
+    await prisma.eventAgent.create({
+        data: {
+            eventId: event.id,
+            userId: created.user.id,
+            token: randomBytes(32).toString("hex"),
+            status: "CONFIRMED",
+            canScan: roles.canScan,
+            canSell: roles.canSell,
+        },
+    });
+
+    try {
+        await sendAgentCredentialsEmail({
+            to: email,
+            recipientName: displayName,
+            email,
+            temporaryPassword,
+            eventTitle: event.title,
+            eventDate: format(new Date(event.startDate), "d MMMM yyyy", { locale: fr }),
+            organizerName: caller.name ?? caller.email,
+            canScan: roles.canScan,
+            canSell: roles.canSell,
+        });
+    } catch (err) {
+        console.error("[agent] Envoi des identifiants impossible", { email, err });
+        revalidatePath(`/dashboard/events/${event.id}`);
+        return {
+            error: "Compte créé et accès actif, mais l'email n'a pas pu partir. La personne peut se connecter via « Mot de passe oublié ».",
+        };
+    }
+
+    revalidatePath(`/dashboard/events/${event.id}`);
+    return { success: true, accountCreated: true };
 }
 
 // ─────────────────────────────────────────────
