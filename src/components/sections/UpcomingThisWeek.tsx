@@ -8,7 +8,9 @@ export default async function UpcomingThisWeek() {
 
     const events = await prisma.event.findMany({
         where: {
-            startDate: { gte: now, lte: nextWeek },
+            // En cours ou qui commence dans les 7 jours, tant que pas terminé.
+            startDate: { lte: nextWeek },
+            endDate: { gte: now },
             isDeleted: false,
             isCancelled: false,
         },

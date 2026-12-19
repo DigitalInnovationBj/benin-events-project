@@ -112,8 +112,10 @@ export default async function EventsPage({
     const now = new Date();
 
     // ── Clause WHERE dynamique ─────────────────────────────────────────────
+    // Un événement reste visible jusqu'à sa date et heure de fin (un
+    // festival sur plusieurs jours ne disparaît pas dès son ouverture).
     const where: Prisma.EventWhereInput = {
-        startDate: { gte: now },
+        endDate: { gte: now },
         isDeleted: false,
         isPublished: true,
         isCancelled: false,
@@ -143,7 +145,10 @@ export default async function EventsPage({
 
     const range = date ? dateRangeFilter(date, now) : null;
     if (range) {
-        where.startDate = range;
+        // Événement qui se déroule au moins en partie dans la période :
+        // commencé avant la fin de la période, pas terminé avant son début.
+        where.endDate = { gte: range.gte };
+        if (range.lte) where.startDate = { lte: range.lte };
     }
 
     // Gratuit = au moins un billet à 0. Payant = au moins un billet > 0.

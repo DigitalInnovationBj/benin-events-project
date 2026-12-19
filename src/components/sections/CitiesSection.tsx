@@ -47,7 +47,7 @@ export default async function CitiesSection() {
     const counts = await prisma.event.groupBy({
         by: ["city"],
         where: {
-            startDate: { gte: new Date() },
+            endDate: { gte: new Date() },
             city: { not: null },
             isDeleted: false,
             isPublished: true,

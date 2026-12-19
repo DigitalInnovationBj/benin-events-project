@@ -13,7 +13,7 @@ export default async function FeaturedEvents() {
             isFeatured: true,
             isDeleted: false,
             isCancelled: false,
-            startDate: { gte: new Date() },
+            endDate: { gte: new Date() },
         },
         orderBy: { startDate: "asc" },
         take: 8,

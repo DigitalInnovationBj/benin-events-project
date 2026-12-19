@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 
 export default async function OrganizerCTASection() {
     const [eventCount, organizerCount, categoryCount] = await Promise.all([
-        prisma.event.count({ where: { startDate: { gte: new Date() } } }),
+        prisma.event.count({ where: { endDate: { gte: new Date() } } }),
         prisma.user.count({ where: { role: "ORGANIZER" } }),
         prisma.category.count(),
     ]);
